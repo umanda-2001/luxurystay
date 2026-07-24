@@ -5,57 +5,85 @@ session_start();
 include "../config/database.php";
 
 
-if(!isset($_SESSION['user_id']) || $_SESSION['role']!="admin"){
+// Check login
 
-header("location:../login.php");
-exit();
+if(!isset($_SESSION['user_id'])){
+
+    header("location:../login.php");
+
+    exit();
 
 }
 
 
-// Count rooms
 
-$roomQuery=mysqli_query($conn,
-"SELECT COUNT(*) AS total FROM rooms");
+$user_id = $_SESSION['user_id'];
 
-$rooms=mysqli_fetch_assoc($roomQuery);
+$name = $_SESSION['name'];
 
 
-// Count users
 
-$userQuery=mysqli_query($conn,
-"SELECT COUNT(*) AS total FROM users WHERE role='customer'");
+// Count available rooms
 
-$users=mysqli_fetch_assoc($userQuery);
+$roomQuery = mysqli_query($conn,
+
+"SELECT COUNT(*) AS total 
+FROM rooms 
+WHERE status='Available'"
+
+);
+
+$rooms = mysqli_fetch_assoc($roomQuery);
+
+$totalRooms = $rooms['total'];
+
+
 
 
 // Count bookings
-$pendingQuery=mysqli_query($conn,
-"SELECT COUNT(*) AS total FROM bookings 
-WHERE booking_status='Pending'");
 
-$pending=mysqli_fetch_assoc($pendingQuery);
+$bookingQuery = mysqli_query($conn,
 
+"SELECT COUNT(*) AS total
+FROM bookings
+WHERE user_id='$user_id'"
 
+);
 
-$confirmedQuery=mysqli_query($conn,
-"SELECT COUNT(*) AS total FROM bookings 
-WHERE booking_status='Confirmed'");
+$booking = mysqli_fetch_assoc($bookingQuery);
 
-$confirmed=mysqli_fetch_assoc($confirmedQuery);
-
+$totalBookings = $booking['total'];
 
 
-$cancelledQuery=mysqli_query($conn,
-"SELECT COUNT(*) AS total FROM bookings 
-WHERE booking_status='Cancelled'");
 
-$cancelled=mysqli_fetch_assoc($cancelledQuery);
 
-$bookingQuery=mysqli_query($conn,
-"SELECT COUNT(*) AS total FROM bookings");
+// Count reviews
 
-$bookings=mysqli_fetch_assoc($bookingQuery);
+$reviewQuery = mysqli_query($conn,
+
+"SELECT COUNT(*) AS total
+FROM reviews
+WHERE user_id='$user_id'"
+
+);
+
+$review = mysqli_fetch_assoc($reviewQuery);
+
+$totalReviews = $review['total'];
+
+
+
+
+
+// Get rooms
+
+$roomList = mysqli_query($conn,
+
+"SELECT * FROM rooms
+WHERE status='Available'
+LIMIT 3"
+
+);
 
 
 
@@ -63,44 +91,60 @@ $bookings=mysqli_fetch_assoc($bookingQuery);
 
 
 <!DOCTYPE html>
+
 <html>
 
 <head>
 
 <title>
-Admin Dashboard
+Customer Dashboard
 </title>
 
 
-<link rel="stylesheet" href="../assets/css/admin.css">
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link rel="stylesheet" href="../assets/css/style.css">
+
 
 </head>
 
 
-<body>
+
+<body class="dashboard-page">
 
 
-<div class="sidebar">
+
+<!-- Navigation -->
 
 
-<h2>
-Luxury Stay
-</h2>
+<div class="navbar">
 
+
+<div class="logo">
+
+🏨 Luxury Stay
+
+</div>
+
+
+
+<div>
 
 <a href="dashboard.php">
 Dashboard
 </a>
 
 
-<a href="manage-rooms.php">
+<a href="rooms.php">
 Rooms
 </a>
 
 
 <a href="bookings.php">
 Bookings
+</a>
+
+
+<a href="profile.php">
+Profile
 </a>
 
 
@@ -112,137 +156,232 @@ Logout
 </div>
 
 
+</div>
 
 
-<div class="main">
+
+
+
+<!-- Welcome Section -->
+
+
+<section class="welcome-section">
 
 
 <h1>
-Admin Dashboard
+
+Welcome,
+
+<?php echo $name; ?>
+
+👋
+
 </h1>
 
 
 
-<div class="cards">
-
-
-<div class="card">
-
-<h3>
-Total Rooms
-</h3>
-
 <p>
-<?php echo $rooms['total']; ?>
+
+Enjoy a comfortable and luxurious stay with us.
+
 </p>
 
-</div>
+
+
+<a href="rooms.php">
+
+<button>
+
+Explore Rooms
+
+</button>
+
+</a>
+
+
+</section>
 
 
 
-<div class="card">
-
-<h3>
-Customers
-</h3>
-
-<p>
-<?php echo $users['total']; ?>
-</p>
-
-</div>
 
 
 
-<div class="card">
+<!-- Statistics -->
 
-<h3>
-Bookings
-</h3>
 
-<p>
-<?php echo $bookings['total']; ?>
-</p>
-
-</div>
+<div class="stats-container">
 
 
 
-</div>
-<div class="chart-box">
+<div class="stat-card">
 
 <h2>
-Booking Status
+
+<?php echo $totalRooms; ?>
+
 </h2>
 
 
-<canvas id="bookingChart"></canvas>
+<p>
+Available Rooms
+</p>
 
 
 </div>
 
 
 
+
+
+<div class="stat-card">
+
 <h2>
-Welcome <?php echo $_SESSION['name']; ?>
+
+<?php echo $totalBookings; ?>
+
 </h2>
 
 
+<p>
+My Bookings
+</p>
+
 
 </div>
-<script>
 
 
-const ctx = document
-.getElementById('bookingChart');
 
 
-new Chart(ctx, {
+
+<div class="stat-card">
+
+<h2>
+
+<?php echo $totalReviews; ?>
+
+</h2>
 
 
-type:'doughnut',
+<p>
+My Reviews
+</p>
 
 
-data:{
+</div>
 
 
-labels:[
-'Pending',
-'Confirmed',
-'Cancelled'
-],
+
+</div>
 
 
-datasets:[{
-
-data:[
-
-<?php echo $pending['total']; ?>,
-
-<?php echo $confirmed['total']; ?>,
-
-<?php echo $cancelled['total']; ?>
-
-]
 
 
-}]
 
 
-},
+
+<!-- Featured Rooms -->
 
 
-options:{
+<h1 class="section-title">
 
-responsive:true
+Featured Rooms
+
+</h1>
+
+
+
+<div class="room-container">
+
+
+<?php
+
+while($row=mysqli_fetch_assoc($roomList)){
+
+
+?>
+
+
+
+<div class="room-card">
+
+
+
+<img src="../uploads/<?php echo $row['image']; ?>">
+
+
+
+<h3>
+
+<?php echo $row['room_name']; ?>
+
+</h3>
+
+
+
+<p>
+
+Type:
+
+<?php echo $row['room_type']; ?>
+
+</p>
+
+
+
+<p>
+
+Price:
+
+$
+
+<?php echo $row['price']; ?>
+
+/ Night
+
+</p>
+
+
+
+
+<a href="room-details.php?id=<?php echo $row['id']; ?>">
+
+
+<button>
+
+View Details
+
+</button>
+
+
+</a>
+
+
+
+</div>
+
+
+
+<?php
 
 }
 
+?>
 
-});
 
 
-</script>
+</div>
+
+
+
+
+
+
+<footer>
+
+© 2026 Luxury Stay Hotel
+
+</footer>
+
 
 
 </body>

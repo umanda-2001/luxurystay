@@ -1,200 +1,222 @@
 <?php
-
 session_start();
-
 include "../config/database.php";
 
-
-if(!isset($_SESSION['user_id']) || $_SESSION['role']!="admin"){
-
+if (!isset($_SESSION['user_id'])) {
     header("location:../login.php");
     exit();
-
 }
 
+$user_id = $_SESSION['user_id'];
 
-$sql="
+// Count bookings
+$total = mysqli_fetch_assoc(mysqli_query($conn,
+"SELECT COUNT(*) AS total FROM bookings WHERE user_id='$user_id'"));
 
-SELECT 
+$pending = mysqli_fetch_assoc(mysqli_query($conn,
+"SELECT COUNT(*) AS total FROM bookings
+WHERE user_id='$user_id'
+AND booking_status='Pending'"));
 
+$confirmed = mysqli_fetch_assoc(mysqli_query($conn,
+"SELECT COUNT(*) AS total FROM bookings
+WHERE user_id='$user_id'
+AND booking_status='Confirmed'"));
+
+$sql = "
+
+SELECT
 bookings.*,
-
-users.name,
-
-users.email,
-
 rooms.room_name,
-
-rooms.room_type
-
+rooms.room_type,
+rooms.price,
+rooms.image
 
 FROM bookings
 
-
-INNER JOIN users
-
-ON bookings.user_id = users.id
-
-
 INNER JOIN rooms
+ON bookings.room_id=rooms.id
 
-ON bookings.room_id = rooms.id
-
+WHERE bookings.user_id='$user_id'
 
 ORDER BY bookings.id DESC
 
-
 ";
 
-
-$result=mysqli_query($conn,$sql);
-
+$result = mysqli_query($conn,$sql);
 
 ?>
 
-
 <!DOCTYPE html>
+
 <html>
 
 <head>
 
-<title>
-Manage Bookings
-</title>
+<title>My Bookings</title>
 
 <link rel="stylesheet" href="../assets/css/style.css">
 
 </head>
 
+<body class="booking-page">
 
-<body>
+<!-- Navigation -->
 
+<div class="navbar">
 
-<h1>
-Customer Bookings
-</h1>
+<div class="logo">
+🏨 Luxury Stay
+</div>
 
+<div>
 
-<table border="1">
+<a href="dashboard.php">Dashboard</a>
 
+<a href="rooms.php">Rooms</a>
 
-<tr>
+<a href="bookings.php">Bookings</a>
 
-<th>Customer</th>
+<a href="profile.php">Profile</a>
 
-<th>Email</th>
+<a href="../logout.php">Logout</a>
 
-<th>Room</th>
+</div>
 
-<th>Type</th>
+</div>
 
-<th>Check In</th>
+<!-- Hero -->
 
-<th>Check Out</th>
+<section class="booking-header">
 
-<th>Guests</th>
+<div class="booking-overlay">
 
-<th>Status</th>
+<h1>My Hotel Bookings</h1>
 
-<th>Action</th>
+<p>
+View, manage and track all your reservations in one place.
+</p>
 
+<a href="rooms.php" class="explore-btn">
+Book Another Room
+</a>
 
-</tr>
+</div>
 
+</section>
 
+<!-- Statistics -->
+
+<div class="stats-container">
+
+<div class="stat-card">
+<h2><?php echo $total['total']; ?></h2>
+<p>Total Bookings</p>
+</div>
+
+<div class="stat-card">
+<h2><?php echo $pending['total']; ?></h2>
+<p>Pending</p>
+</div>
+
+<div class="stat-card">
+<h2><?php echo $confirmed['total']; ?></h2>
+<p>Confirmed</p>
+</div>
+
+</div>
+
+<!-- Booking List -->
+
+<div class="booking-list">
 
 <?php
 
-while($row=mysqli_fetch_assoc($result)){
+if(mysqli_num_rows($result)>0){
 
+while($row=mysqli_fetch_assoc($result)){
 
 ?>
 
+<div class="booking-card">
 
-<tr>
+<img src="../uploads/<?php echo $row['image']; ?>">
 
+<div class="booking-info">
 
-<td>
+<h2><?php echo $row['room_name']; ?></h2>
 
-<?php echo $row['name']; ?>
+<p><strong>Room Type:</strong> <?php echo $row['room_type']; ?></p>
 
-</td>
+<p><strong>Price:</strong> $<?php echo $row['price']; ?> / Night</p>
 
+<p><strong>Check In:</strong> <?php echo $row['check_in']; ?></p>
 
-<td>
+<p><strong>Check Out:</strong> <?php echo $row['check_out']; ?></p>
 
-<?php echo $row['email']; ?>
-
-</td>
-
-
-<td>
-
-<?php echo $row['room_name']; ?>
-
-</td>
-
-
-<td>
-
-<?php echo $row['room_type']; ?>
-
-</td>
-
-
-<td>
-
-<?php echo $row['check_in']; ?>
-
-</td>
-
-
-<td>
-
-<?php echo $row['check_out']; ?>
-
-</td>
-
-
-<td>
-
-<?php echo $row['guests']; ?>
-
-</td>
-
-
-<td>
-
-<?php echo $row['booking_status']; ?>
-
-</td>
-
-
-<td>
-
-
-<a href="update-booking.php?id=<?php echo $row['id']; ?>&status=Confirmed">
-
-Approve
-
-</a>
-
+<p><strong>Guests:</strong> <?php echo $row['guests']; ?></p>
 
 <br>
 
+<?php
 
-<a href="update-booking.php?id=<?php echo $row['id']; ?>&status=Cancelled">
+if($row['booking_status']=="Confirmed"){
 
-Reject
+echo "<span class='confirmed'>Confirmed</span>";
+
+}
+
+elseif($row['booking_status']=="Pending"){
+
+echo "<span class='pending'>Pending</span>";
+
+}
+
+else{
+
+echo "<span class='cancelled'>Cancelled</span>";
+
+}
+
+?>
+
+<br><br>
+
+<a href="room-details.php?id=<?php echo $row['room_id']; ?>">
+
+<button>View Room</button>
 
 </a>
 
+<a href="payment.php?booking_id=<?php echo $row['id']; ?>">
 
-</td>
+<button class="pay-btn">Pay Now</button>
 
+</a>
 
-</tr>
+<a href="add-review.php?room_id=<?php echo $row['room_id']; ?>">
 
+<button class="review-btn">Review</button>
+
+</a>
+
+</div>
+
+</div>
+
+<?php
+
+}
+
+}else{
+
+?>
+
+<h2 style="text-align:center">
+
+No bookings found.
+
+</h2>
 
 <?php
 
@@ -202,9 +224,13 @@ Reject
 
 ?>
 
+</div>
 
-</table>
+<footer>
 
+© 2026 Luxury Stay Hotel
+
+</footer>
 
 </body>
 
